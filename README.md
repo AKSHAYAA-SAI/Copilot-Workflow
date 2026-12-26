@@ -1,4 +1,20 @@
-# Memory Game
+# Browser Games
+
+This repository contains two standalone browser games built with HTML, CSS, and JavaScript.
+
+## Snake & Ladder
+
+A responsive local two-player Snake & Ladder game with a 10×10 board, fixed snakes and ladders, exact-roll winning, and six-roll bonus turns.
+
+1. Open `snake-and-ladder.html` in a web browser.
+2. Player 1 rolls first.
+3. Use the Roll dice button to take turns.
+4. Reach square 100 exactly to win.
+5. Use New game to restart.
+
+See [PRD_snake_and_ladder_game.md](PRD_snake_and_ladder_game.md) for the complete requirements.
+
+## Memory Game
 
 A responsive and accessible Memory (Concentration) card game built with HTML, CSS, and JavaScript.
 
