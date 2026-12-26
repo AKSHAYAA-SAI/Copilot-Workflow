@@ -4,15 +4,57 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Memory Game</title>
+    <script>
+        (function () {
+            const savedTheme = (() => {
+                try {
+                    return localStorage.getItem('memoryGameTheme');
+                } catch (error) {
+                    console.warn('Unable to read the saved theme preference.', error);
+                    return null;
+                }
+            })();
+            const systemPrefersDark = window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const theme = savedTheme === 'light' || savedTheme === 'dark'
+                ? savedTheme
+                : (systemPrefersDark ? 'dark' : 'light');
+
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
     <style>
         /* Reset default styles and set up CSS custom properties for theming */
         :root {
-            --primary-color: #2196f3;
+            color-scheme: light;
+            --primary-color: #1976d2;
+            --primary-hover: #1565c0;
+            --primary-active: #0d47a1;
             --background-color: #f5f5f5;
+            --surface-color: #ffffff;
             --card-back: #1976d2;
             --card-front: #ffffff;
             --text-color: #333333;
+            --button-text: #ffffff;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --modal-overlay: rgba(0, 0, 0, 0.5);
             --success-color: #4caf50;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --primary-color: #90caf9;
+            --primary-hover: #bbdefb;
+            --primary-active: #64b5f6;
+            --background-color: #121212;
+            --surface-color: #1e1e1e;
+            --card-back: #1976d2;
+            --card-front: #263238;
+            --text-color: #e0e0e0;
+            --button-text: #0d1b2a;
+            --shadow-color: rgba(0, 0, 0, 0.35);
+            --modal-overlay: rgba(0, 0, 0, 0.75);
+            --success-color: #81c784;
         }
 
         * {
@@ -54,10 +96,10 @@
             justify-content: space-around;
             flex-wrap: wrap;
             gap: 1rem;
-            background: white;
+            background: var(--surface-color);
             padding: 1rem;
             border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px var(--shadow-color);
             margin-bottom: 2rem;
         }
 
@@ -81,18 +123,47 @@
             border: none;
             border-radius: 4px;
             background: var(--primary-color);
-            color: white;
+            color: var(--button-text);
             cursor: pointer;
             font-size: 1rem;
             transition: background-color 0.3s ease;
         }
 
         button:hover {
-            background-color: #1565c0;
+            background-color: var(--primary-hover);
         }
 
         button.active {
-            background-color: #0d47a1;
+            background-color: var(--primary-active);
+        }
+
+        button:focus-visible {
+            outline: 3px solid var(--primary-color);
+            outline-offset: 3px;
+        }
+
+        .theme-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .theme-icon {
+            font-size: 1.1rem;
+            line-height: 1;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
         }
 
         /* Game grid styles with responsive layout */
@@ -146,7 +217,7 @@
             align-items: center;
             justify-content: center;
             font-size: 2rem;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px var(--shadow-color);
         }
 
         .card-front {
@@ -167,13 +238,13 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0,0,0,0.5);
+            background: var(--modal-overlay);
             justify-content: center;
             align-items: center;
         }
 
         .modal-content {
-            background: white;
+            background: var(--surface-color);
             padding: 2rem;
             border-radius: 8px;
             text-align: center;
@@ -190,7 +261,7 @@
         .scores-list {
             max-width: 600px;
             margin: 1rem auto;
-            background: white;
+            background: var(--surface-color);
             padding: 1rem;
             border-radius: 8px;
         }
@@ -218,6 +289,12 @@
         <header class="header">
             <h1>Memory Game</h1>
             <p>Match all the pairs to win! Use keyboard or mouse to play.</p>
+            <button class="theme-toggle" type="button"
+                    aria-label="Switch to dark theme" aria-pressed="false">
+                <span class="theme-icon" aria-hidden="true">🌙</span>
+                <span class="theme-text">Dark theme</span>
+            </button>
+            <span class="theme-status sr-only" aria-live="polite"></span>
         </header>
 
         <!-- Game statistics panel -->
@@ -286,7 +363,11 @@
             modal: document.querySelector('.modal'),
             finalStats: document.querySelector('.final-stats'),
             gridButtons: document.querySelectorAll('.grid-btn'),
-            scoresList: document.querySelector('.scores-list')
+            scoresList: document.querySelector('.scores-list'),
+            themeToggle: document.querySelector('.theme-toggle'),
+            themeIcon: document.querySelector('.theme-icon'),
+            themeText: document.querySelector('.theme-text'),
+            themeStatus: document.querySelector('.theme-status')
         };
 
         // Card symbols (emojis) for both grid sizes
@@ -295,6 +376,32 @@
             '6x6': ['🎨', '🎭', '🎪', '🎫', '🎯', '🎲', '🎮', '🎰', '🎱', '🎳', 
                    '🎸', '🎺', '🎻', '🎹', '🎷', '🥁', '🎼', '🎵']
         };
+
+        // Apply a theme without changing any game state
+        function applyTheme(theme, persist = false, announce = false) {
+            const isDark = theme === 'dark';
+            document.documentElement.dataset.theme = theme;
+            elements.themeToggle.setAttribute('aria-pressed', String(isDark));
+            elements.themeToggle.setAttribute(
+                'aria-label',
+                isDark ? 'Switch to light theme' : 'Switch to dark theme'
+            );
+            elements.themeIcon.textContent = isDark ? '☀️' : '🌙';
+            elements.themeText.textContent = isDark ? 'Light theme' : 'Dark theme';
+
+            if (announce) {
+                elements.themeStatus.textContent =
+                    `${isDark ? 'Dark' : 'Light'} theme enabled`;
+            }
+
+            if (persist) {
+                try {
+                    localStorage.setItem('memoryGameTheme', theme);
+                } catch (error) {
+                    console.warn('Unable to save the theme preference.', error);
+                }
+            }
+        }
 
         // Shuffle array using Fisher-Yates algorithm
         function shuffle(array) {
@@ -487,6 +594,13 @@
             initializeGrid();
         });
 
+        elements.themeToggle.addEventListener('click', () => {
+            const nextTheme = document.documentElement.dataset.theme === 'dark'
+                ? 'light'
+                : 'dark';
+            applyTheme(nextTheme, true, true);
+        });
+
         elements.gridButtons.forEach(button => {
             button.addEventListener('click', () => {
                 const size = parseInt(button.dataset.size);
@@ -499,6 +613,7 @@
         });
 
         // Initialize game
+        applyTheme(document.documentElement.dataset.theme);
         updateScoresList();
         initializeGrid();
     </script>
